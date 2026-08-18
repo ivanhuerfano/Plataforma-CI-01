@@ -1,0 +1,23 @@
+{
+  "esquema_id": "EA-2026-01-EJEMPLO",
+  "descripcion": "Esquema de ejemplo — reemplazar con datos reales del EA",
+  "matriz": "tomate",
+  "catalogos": {
+    "analitos": [],
+    "tecnicas": ["GC-MS", "LC-MS"],
+    "metodos_extraccion": ["QuEChERS CEN", "AOAC"]
+  },
+  "participantes": {
+    "P7X29K": {
+      "resultados": [
+        {
+          "analito": "",
+          "no_detectado": false,
+          "concentracion_mg_kg": 0.0,
+          "tecnica": "GC-MS",
+          "metodo_extraccion": "QuEChERS CEN"
+        }
+      ]
+    }
+  }
+}

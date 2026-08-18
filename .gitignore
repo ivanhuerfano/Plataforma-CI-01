@@ -1,0 +1,21 @@
+# Datos sensibles — mapeo código de acceso <-> identidad del participante
+config/participantes.json
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Streamlit
+.streamlit/
+
+# Sistema operativo / editor
+.DS_Store
+.vscode/
+.idea/
