@@ -63,7 +63,48 @@ Es un proyecto del **Instituto Colombiano Agropecuario (ICA)**, específicamente
 
 ### Anonimización
 - Los participantes solo ven su propia identidad real; a los demás los ven por `codigo_publico` (ej. `P-01`) en gráficas y comparaciones.
-- Solo la vista de administrador (`admin/panel_admin.py`) tiene acceso al mapeo completo código↔identidad.
+- Dentro de la vista de administrador (`admin/panel_admin.py`), solo el rol de líder del esquema tiene acceso al mapeo completo código↔identidad. El rol de profesional de análisis de datos, aunque comparte el mismo archivo, nunca debe ver este mapeo (ver sección "Roles de administración").
+
+## Estados del participante
+
+Cada participante avanza por esta secuencia de estados, almacenada en el campo `estado` dentro de su registro en data/resultados.json:
+
+registrado → muestra_confirmada → resultados_enviados
+
+- `registrado`: código válido, aún no ha confirmado llegada de muestra.
+- `muestra_confirmada`: diligenció fecha de llegada, número de unidad recibida y observaciones (editable libremente mientras no haya enviado resultados).
+- `resultados_enviados`: confirmó el envío final de resultados (bloquea edición del borrador y de la confirmación de muestra).
+
+## Gating de pantallas por estado
+
+- Confirmación de llegada de muestra: accesible en estado `registrado` o `muestra_confirmada`. Campos: fecha_llegada, numero_unidad (texto libre, sin validación automática — solo trazabilidad documental), observaciones. Editable libremente mientras estado != `resultados_enviados`.
+- Carga de resultados: accesible solo si estado es `muestra_confirmada` o posterior. Funciona como borrador editable (agregar/editar/eliminar resultados libremente) hasta que el participante confirma el envío final mediante una acción explícita ("Confirmar envío final", con checkbox de confirmación por ser irreversible desde la vista del participante). Al confirmar, estado pasa a `resultados_enviados` y el borrador queda bloqueado.
+- Resultados propios: accesible solo si estado == `resultados_enviados`.
+- Comparación anonimizada: accesible solo si el esquema tiene `publicacion_resultados_habilitada == true` Y el participante tiene estado == `resultados_enviados`.
+
+## Etapa de informe preliminar y corrección puntual
+
+Después de `resultados_enviados`, el líder del esquema puede habilitar corrección puntual para un participante específico, marcando en su registro qué analito(s) exactos puede corregir (no todos los resultados, solo los marcados). Esto se controla con el campo `analitos_en_correccion` (lista de nombres de analitos) en el registro del participante en data/resultados.json — vacía ([]) en condiciones normales.
+
+Cuando `analitos_en_correccion` no está vacía, la app debe mostrar al participante una pantalla de corrección puntual: solo los analitos listados ahí son editables, el resto de sus resultados se muestran de solo lectura. Al guardar la corrección, `analitos_en_correccion` se vacía automáticamente ([]), cerrando la ventana de edición.
+
+## Roles de administración
+
+Existen dos roles con acceso diferenciado a los datos, cada uno con su propia contraseña (hasheada) en config/admin_config.json (protegido en .gitignore):
+
+- **Líder del esquema**: acceso completo — identidad real de participantes, código de acceso real, código público, estados, resultados y z-scores. Puede: gestionar catálogos (analitos, técnicas, métodos de extracción — los 3 editables), registrar nuevos participantes (genera código real aleatorio único + código público secuencial automáticamente), activar/desactivar publicacion_resultados_habilitada, y habilitar corrección puntual de analitos específicos por participante.
+
+- **Profesional de análisis de datos**: acceso restringido — solo código público, estados, resultados y z-scores calculados. NUNCA ve nombre ni código de acceso real del participante (para evitar sesgo de confirmación en el análisis estadístico). Puede ejecutar el cálculo estadístico (Algoritmo A / z-scores vía src/estadistica.py) sobre los datos anonimizados. Sin acceso a gestión de catálogos, registro de participantes, ni a los interruptores de publicación/corrección.
+
+Regla de implementación: cualquier función que exponga datos de participantes al rol de analista de datos debe devolver una copia filtrada de la información (sin campos `nombre` ni el código de acceso real usado como clave), nunca el diccionario completo de config/participantes.json ni el mapeo código real→identidad.
+
+Nota sobre la interfaz: la vista de administración vive en un único archivo `admin/panel_admin.py`, con lógica condicional por rol (`if rol == "lider"` / `"analista_datos"`). La separación de datos entre roles se garantiza a nivel de función, no de interfaz: cualquier función que arme datos para el rol de analista de datos debe devolver una copia ya filtrada (sin `nombre` ni código de acceso real), sin importar cómo esté organizado el archivo de la vista.
+
+## Esquema de datos actualizado (data/resultados.json)
+
+Nuevos campos agregados al esquema original:
+- A nivel de esquema: `publicacion_resultados_habilitada` (boolean, controlado solo por el líder).
+- A nivel de cada participante: `estado` (ver "Estados del participante"), `confirmacion_muestra` (objeto con fecha_llegada, numero_unidad, observaciones), `analitos_en_correccion` (lista, ver "Etapa de informe preliminar y corrección puntual").
 
 ## Estructura de carpetas
 
@@ -79,7 +120,8 @@ ea-plataforma-resultados/
 ├── admin/
 │   └── panel_admin.py         # Vista admin (mapeo código↔identidad, gestión de esquemas)
 ├── config/
-│   └── participantes.json     # Mapeo código→participante — SENSIBLE, no exponer
+│   ├── participantes.json     # Mapeo código→participante — SENSIBLE, no exponer
+│   └── admin_config.json      # Credenciales hasheadas de roles admin — SENSIBLE, no exponer, protegido en .gitignore
 ├── .gitignore
 ├── requirements.txt
 └── CLAUDE.md
@@ -94,6 +136,7 @@ ea-plataforma-resultados/
 ## Seguridad y privacidad
 
 - `config/participantes.json` nunca debe subirse expuesto si el repo llega a ser público — mantenerlo en `.gitignore` o cifrado.
+- `config/admin_config.json` nunca debe subirse expuesto si el repo llega a ser público — mantenerlo en `.gitignore` o cifrado.
 - No hardcodear códigos de participantes ni datos reales de ejemplo en el código fuente — usar fixtures/mocks genéricos para pruebas.
 
 ## Pendientes de diseño (no asumir, preguntar a Iván si aplica)
