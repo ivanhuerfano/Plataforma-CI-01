@@ -77,7 +77,20 @@ registrado → muestra_confirmada → resultados_enviados
 
 ## Gating de pantallas por estado
 
-- Confirmación de llegada de muestra: accesible en estado `registrado` o `muestra_confirmada`. Campos: fecha_llegada, numero_unidad (texto libre, sin validación automática — solo trazabilidad documental), observaciones. Editable libremente mientras estado != `resultados_enviados`.
+- Confirmación de llegada de muestra: accesible en estado `registrado` o `muestra_confirmada`. Campos:
+  - `fecha_llegada` (fecha)
+  - `hora_llegada` (hora)
+  - `numero_unidad` (texto libre, sin validación automática — solo trazabilidad documental)
+  - `temperatura_llegada_c` (numérico, °C)
+  - `estado_etiqueta` (desplegable cerrado: `catalogos.estados_etiqueta` — "legible", "borrada", "dañada")
+  - `estado_embalaje_externo` (desplegable cerrado: `catalogos.estados_embalaje_externo` — "bien", "dañado") — se refiere al empaque/caja de envío, distinto del frasco/botella interno
+  - `estado_botella` (desplegable cerrado: `catalogos.estados_botella` — "bien", "golpeada", "rota") — se refiere al envase/frasco que contiene el ítem de ensayo
+  - `sello_seguridad_integro` (booleano sí/no)
+  - `documentacion_adjunta` (booleano sí/no — indica si llegó con ficha de seguridad e instrucciones de uso/almacenamiento)
+  - `recepcion_dentro_plazo` (booleano sí/no, marcado manualmente por el participante según lo que se le haya informado, no calculado automáticamente contra ninguna fecha límite)
+  - `observaciones` (texto libre)
+
+  Todos editables libremente mientras estado != `resultados_enviados`.
 - Carga de resultados: accesible solo si estado es `muestra_confirmada` o posterior. Funciona como borrador editable (agregar/editar/eliminar resultados libremente) hasta que el participante confirma el envío final mediante una acción explícita ("Confirmar envío final", con checkbox de confirmación por ser irreversible desde la vista del participante). Al confirmar, estado pasa a `resultados_enviados` y el borrador queda bloqueado.
 - Resultados propios: accesible solo si estado == `resultados_enviados`.
 - Comparación anonimizada: accesible solo si el esquema tiene `publicacion_resultados_habilitada == true` Y el participante tiene estado == `resultados_enviados`.
@@ -104,7 +117,8 @@ Nota sobre la interfaz: la vista de administración vive en un único archivo `a
 
 Nuevos campos agregados al esquema original:
 - A nivel de esquema: `publicacion_resultados_habilitada` (boolean, controlado solo por el líder).
-- A nivel de cada participante: `estado` (ver "Estados del participante"), `confirmacion_muestra` (objeto con fecha_llegada, numero_unidad, observaciones), `analitos_en_correccion` (lista, ver "Etapa de informe preliminar y corrección puntual").
+- A nivel de esquema, `catalogos` incluye ahora tres listas nuevas, editables desde el panel admin (mismo tratamiento que `analitos`, `tecnicas` y `metodos_extraccion` — gestionables por el líder del esquema, ver sección "Roles de administración"): `estados_etiqueta`, `estados_embalaje_externo`, `estados_botella`.
+- A nivel de cada participante: `estado` (ver "Estados del participante"), `confirmacion_muestra` (objeto con fecha_llegada, hora_llegada, numero_unidad, temperatura_llegada_c, estado_etiqueta, estado_embalaje_externo, estado_botella, sello_seguridad_integro, documentacion_adjunta, recepcion_dentro_plazo, observaciones — ver "Gating de pantallas por estado"), `analitos_en_correccion` (lista, ver "Etapa de informe preliminar y corrección puntual").
 
 ## Estructura de carpetas
 
