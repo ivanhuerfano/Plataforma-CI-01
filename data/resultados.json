@@ -4,11 +4,19 @@
   "matriz": "tomate",
   "catalogos": {
     "analitos": [],
-    "tecnicas": ["GC-MS", "LC-MS"],
-    "metodos_extraccion": ["QuEChERS CEN", "AOAC"]
+    "tecnicas": [
+      "GC-MS",
+      "LC-MS"
+    ],
+    "metodos_extraccion": [
+      "QuEChERS CEN",
+      "AOAC"
+    ]
   },
   "participantes": {
     "P7X29K": {
+      "codigo_publico": "P-01",
+      "estado": "muestra_confirmada",
       "resultados": [
         {
           "analito": "",
@@ -17,7 +25,20 @@
           "tecnica": "GC-MS",
           "metodo_extraccion": "QuEChERS CEN"
         }
-      ]
+      ],
+      "confirmacion_muestra": {
+        "fecha_llegada": "2026-08-20",
+        "hora_llegada": "14:30",
+        "numero_unidad": "UNI-001",
+        "temperatura_llegada_c": 4.5,
+        "estado_etiqueta": "legible",
+        "estado_embalaje_externo": "bien",
+        "estado_botella": "bien",
+        "sello_seguridad_integro": true,
+        "documentacion_adjunta": true,
+        "recepcion_dentro_plazo": true,
+        "observaciones": "Todo en orden"
+      }
     }
   }
 }

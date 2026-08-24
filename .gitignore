@@ -1,6 +1,9 @@
 # Datos sensibles — mapeo código de acceso <-> identidad del participante
 config/participantes.json
 
+# Lock de escritura de data/resultados.json (generado en tiempo de ejecución)
+data/resultados.json.lock
+
 # Entornos virtuales
 .venv/
 venv/

@@ -8,8 +8,21 @@ validación del archivo, y consultas sobre el registro de un participante
 
 import json
 from pathlib import Path
+from typing import Callable
+
+from filelock import FileLock, Timeout
 
 RUTA_RESULTADOS = Path(__file__).resolve().parent.parent / "data" / "resultados.json"
+RUTA_LOCK = RUTA_RESULTADOS.with_suffix(RUTA_RESULTADOS.suffix + ".lock")
+TIMEOUT_LOCK_SEGUNDOS = 10
+
+# Lock de archivo que serializa las escrituras de data/resultados.json.
+# Dos participantes pueden confirmar su muestra o enviar resultados casi
+# al mismo tiempo; sin este lock, ambos procesos cargarían el mismo JSON,
+# lo modificarían en memoria por separado y el segundo en guardar
+# sobrescribiría por completo los cambios del primero. El lock obliga a
+# que cada ciclo de carga-modifica-guarda sea atómico entre procesos.
+_lock_resultados = FileLock(str(RUTA_LOCK), timeout=TIMEOUT_LOCK_SEGUNDOS)
 
 
 class RepositorioDatosError(Exception):
@@ -81,3 +94,107 @@ def obtener_registro_participante(codigo: str) -> dict | None:
         )
 
     return participantes.get(codigo)
+
+
+def _actualizar_esquema(funcion_modificadora: Callable[[dict], None]) -> None:
+    """
+    Aplica una modificación al esquema consolidado de forma segura frente
+    a escrituras concurrentes, y la persiste en data/resultados.json.
+
+    Adquiere primero el lock de archivo _lock_resultados (con timeout
+    TIMEOUT_LOCK_SEGUNDOS) para que, si dos procesos intentan modificar el
+    esquema casi al mismo tiempo, el segundo espere a que el primero
+    termine su ciclo completo de carga-modifica-guarda en vez de leer un
+    esquema desactualizado y sobrescribir los cambios del primero al
+    guardar. Una vez adquirido el lock: carga el esquema fresco desde
+    disco con cargar_esquema(), invoca funcion_modificadora(esquema) (que
+    debe modificar el esquema en el sitio) y guarda el resultado con la
+    misma indentación y codificación que usa cargar_esquema() para leer
+    (indent=2, UTF-8, sin escapar tildes/eñes). El lock se libera
+    automáticamente al salir del bloque "with", incluso si
+    funcion_modificadora lanza una excepción.
+
+    Args:
+        funcion_modificadora: función que recibe el esquema (dict) y lo
+            modifica en el sitio. No debe retornar el esquema modificado;
+            los cambios se hacen sobre el mismo objeto.
+
+    Raises:
+        RepositorioDatosError: si no se logra adquirir el lock dentro de
+            TIMEOUT_LOCK_SEGUNDOS (otra escritura está en curso y no
+            terminó a tiempo), o si cargar_esquema()/funcion_modificadora
+            fallan (ver sus propias condiciones de error).
+    """
+    try:
+        with _lock_resultados:
+            esquema = cargar_esquema()
+            funcion_modificadora(esquema)
+            RUTA_RESULTADOS.write_text(
+                json.dumps(esquema, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+    except Timeout as error:
+        raise RepositorioDatosError(
+            "No se pudo acceder al archivo de resultados: otra escritura "
+            f"está en curso y no terminó dentro de {TIMEOUT_LOCK_SEGUNDOS} "
+            "segundos. Intenta de nuevo."
+        ) from error
+
+
+def guardar_confirmacion_muestra(codigo: str, datos_confirmacion: dict) -> None:
+    """
+    Guarda la confirmación de llegada de muestra de un participante en
+    data/resultados.json.
+
+    Actualiza el campo "confirmacion_muestra" del participante con
+    datos_confirmacion. Si el estado actual del participante es
+    "registrado", lo avanza a "muestra_confirmada" (primer envío de la
+    confirmación). Si el estado ya es "muestra_confirmada" o uno posterior
+    (p. ej. "resultados_enviados"), el estado se deja tal como está: la
+    confirmación es editable libremente mientras no se hayan enviado
+    resultados, pero eso no debe hacer retroceder ni volver a "avanzar" un
+    estado que ya superó "registrado".
+
+    La carga, modificación y guardado ocurren dentro de _actualizar_esquema(),
+    que protege el ciclo completo con un lock de archivo para que dos
+    confirmaciones simultáneas (de distintos participantes o procesos) no
+    se sobrescriban entre sí.
+
+    Args:
+        codigo: código de acceso real del participante (ej. "P7X29K").
+        datos_confirmacion: valores a guardar en "confirmacion_muestra"
+            (fecha_llegada, hora_llegada, numero_unidad,
+            temperatura_llegada_c, estado_etiqueta,
+            estado_embalaje_externo, estado_botella,
+            sello_seguridad_integro, documentacion_adjunta,
+            recepcion_dentro_plazo, observaciones).
+
+    Raises:
+        RepositorioDatosError: si data/resultados.json no existe, está
+            vacío, no es un JSON válido, no tiene la clave "participantes"
+            como objeto, si el código no corresponde a ningún participante
+            registrado (inconsistencia grave: se intenta guardar algo para
+            un participante que no está en el archivo), o si no se logra
+            adquirir el lock de escritura a tiempo.
+    """
+
+    def _modificar(esquema: dict) -> None:
+        participantes = esquema.get("participantes")
+        if not isinstance(participantes, dict):
+            raise RepositorioDatosError(
+                "El archivo de resultados tiene un formato inesperado "
+                "(se esperaba un objeto en 'participantes')."
+            )
+
+        participante = participantes.get(codigo)
+        if participante is None:
+            raise RepositorioDatosError(
+                f"No existe un participante registrado con el código '{codigo}'."
+            )
+
+        participante["confirmacion_muestra"] = dict(datos_confirmacion)
+
+        if participante.get("estado") == "registrado":
+            participante["estado"] = "muestra_confirmada"
+
+    _actualizar_esquema(_modificar)
