@@ -101,11 +101,46 @@ Después de `resultados_enviados`, el líder del esquema puede habilitar correcc
 
 Cuando `analitos_en_correccion` no está vacía, la app debe mostrar al participante una pantalla de corrección puntual: solo los analitos listados ahí son editables, el resto de sus resultados se muestran de solo lectura. Al guardar la corrección, `analitos_en_correccion` se vacía automáticamente ([]), cerrando la ventana de edición.
 
+## Cronograma del esquema
+
+A nivel de esquema (`data/resultados.json`), se agrega el campo `"cronograma"`:
+
+```json
+{
+  "cronograma": {
+    "fecha_envio_muestras": "2026-08-10",
+    "fecha_limite_recepcion": "2026-08-20",
+    "fecha_limite_resultados": "2026-09-15",
+    "fecha_publicacion": "2026-10-01"
+  }
+}
+```
+
+Son fechas estructuradas (no texto libre), gestionadas por el líder del esquema desde el panel admin. Se muestran a los participantes en la pantalla de confirmación de llegada de muestra. Quedan disponibles para lógica automática futura (ej. comparar contra `fecha_llegada`), aunque por ahora el campo `recepcion_dentro_plazo` sigue siendo de marcado manual por el participante.
+
+## Documentos descargables del esquema
+
+A nivel de esquema (`data/resultados.json`), se agrega el campo `"documentos"`: lista de objetos con `nombre_visible`, `nombre_archivo` y `fecha_subida`:
+
+```json
+{
+  "documentos": [
+    {
+      "nombre_visible": "Protocolo del ensayo",
+      "nombre_archivo": "protocolo_ea_2026_01.pdf",
+      "fecha_subida": "2026-08-01"
+    }
+  ]
+}
+```
+
+Los archivos físicos (PDFs) se almacenan en `data/documentos/` (no en `assets/`, que se reserva para recursos de diseño fijos como el logo institucional). Esta carpeta está excluida de Git (`.gitignore`) porque su contenido se sube dinámicamente desde el panel admin y no debe versionarse (evita bloat del repositorio con binarios). Gestión (subir/reemplazar) exclusiva del líder del esquema. Se muestran como botones de descarga (`st.download_button`) en la pantalla de confirmación de llegada de muestra, junto al cronograma.
+
 ## Roles de administración
 
 Existen dos roles con acceso diferenciado a los datos, cada uno con su propia contraseña (hasheada) en config/admin_config.json (protegido en .gitignore):
 
-- **Líder del esquema**: acceso completo — identidad real de participantes, código de acceso real, código público, estados, resultados y z-scores. Puede: gestionar catálogos (analitos, técnicas, métodos de extracción — los 3 editables), registrar nuevos participantes (genera código real aleatorio único + código público secuencial automáticamente), activar/desactivar publicacion_resultados_habilitada, y habilitar corrección puntual de analitos específicos por participante.
+- **Líder del esquema**: acceso completo — identidad real de participantes, código de acceso real, código público, estados, resultados y z-scores. Puede: gestionar catálogos (analitos, técnicas, métodos de extracción — los 3 editables), registrar nuevos participantes (genera código real aleatorio único + código público secuencial automáticamente), activar/desactivar publicacion_resultados_habilitada, habilitar corrección puntual de analitos específicos por participante, y gestionar el cronograma del esquema y los documentos descargables (subir/reemplazar).
 
 - **Profesional de análisis de datos**: acceso restringido — solo código público, estados, resultados y z-scores calculados. NUNCA ve nombre ni código de acceso real del participante (para evitar sesgo de confirmación en el análisis estadístico). Puede ejecutar el cálculo estadístico (Algoritmo A / z-scores vía src/estadistica.py) sobre los datos anonimizados. Sin acceso a gestión de catálogos, registro de participantes, ni a los interruptores de publicación/corrección.
 
@@ -118,6 +153,7 @@ Nota sobre la interfaz: la vista de administración vive en un único archivo `a
 Nuevos campos agregados al esquema original:
 - A nivel de esquema: `publicacion_resultados_habilitada` (boolean, controlado solo por el líder).
 - A nivel de esquema, `catalogos` incluye ahora tres listas nuevas, editables desde el panel admin (mismo tratamiento que `analitos`, `tecnicas` y `metodos_extraccion` — gestionables por el líder del esquema, ver sección "Roles de administración"): `estados_etiqueta`, `estados_embalaje_externo`, `estados_botella`.
+- A nivel de esquema: `cronograma` (objeto con las fechas del esquema, ver sección "Cronograma del esquema") y `documentos` (lista de documentos descargables, ver sección "Documentos descargables del esquema"), ambos gestionados solo por el líder del esquema.
 - A nivel de cada participante: `estado` (ver "Estados del participante"), `confirmacion_muestra` (objeto con fecha_llegada, hora_llegada, numero_unidad, temperatura_llegada_c, estado_etiqueta, estado_embalaje_externo, estado_botella, sello_seguridad_integro, documentacion_adjunta, recepcion_dentro_plazo, observaciones — ver "Gating de pantallas por estado"), `analitos_en_correccion` (lista, ver "Etapa de informe preliminar y corrección puntual").
 
 ## Estructura de carpetas
@@ -126,7 +162,8 @@ Nuevos campos agregados al esquema original:
 ea-plataforma-resultados/
 ├── app.py                    # App principal Streamlit (vista participante)
 ├── data/
-│   └── resultados.json       # JSON consolidado de resultados
+│   ├── resultados.json       # JSON consolidado de resultados
+│   └── documentos/           # Archivos subidos por el líder — excluido de Git, no versionar
 ├── src/
 │   ├── auth.py                # Validación de código de participante
 │   ├── validacion.py          # Reglas de validación de resultados
@@ -151,6 +188,7 @@ ea-plataforma-resultados/
 
 - `config/participantes.json` nunca debe subirse expuesto si el repo llega a ser público — mantenerlo en `.gitignore` o cifrado.
 - `config/admin_config.json` nunca debe subirse expuesto si el repo llega a ser público — mantenerlo en `.gitignore` o cifrado.
+- `data/documentos/` se excluye de Git por tamaño de binarios (PDFs subidos dinámicamente desde el panel admin), no por sensibilidad de contenido — a diferencia de `config/participantes.json` y `config/admin_config.json`, que se excluyen por sensibilidad.
 - No hardcodear códigos de participantes ni datos reales de ejemplo en el código fuente — usar fixtures/mocks genéricos para pruebas.
 
 ## Pendientes de diseño (no asumir, preguntar a Iván si aplica)
