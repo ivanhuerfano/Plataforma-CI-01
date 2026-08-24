@@ -4,6 +4,11 @@ config/participantes.json
 # Lock de escritura de data/resultados.json (generado en tiempo de ejecución)
 data/resultados.json.lock
 
+# Documentos subidos dinámicamente desde el panel admin — no versionar
+# (se conserva .gitkeep como marcador para que la carpeta exista al clonar)
+data/documentos/*
+!data/documentos/.gitkeep
+
 # Entornos virtuales
 .venv/
 venv/

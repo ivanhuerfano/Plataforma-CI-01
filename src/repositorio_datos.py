@@ -13,6 +13,7 @@ from typing import Callable
 from filelock import FileLock, Timeout
 
 RUTA_RESULTADOS = Path(__file__).resolve().parent.parent / "data" / "resultados.json"
+RUTA_DOCUMENTOS = Path(__file__).resolve().parent.parent / "data" / "documentos"
 RUTA_LOCK = RUTA_RESULTADOS.with_suffix(RUTA_RESULTADOS.suffix + ".lock")
 TIMEOUT_LOCK_SEGUNDOS = 10
 
@@ -198,3 +199,62 @@ def guardar_confirmacion_muestra(codigo: str, datos_confirmacion: dict) -> None:
             participante["estado"] = "muestra_confirmada"
 
     _actualizar_esquema(_modificar)
+
+
+def obtener_cronograma() -> dict:
+    """
+    Obtiene el cronograma del esquema (fechas de envío de muestras, límite
+    de recepción, límite de resultados y publicación).
+
+    Returns:
+        dict: el contenido del campo "cronograma" del esquema, tal como
+        está en data/resultados.json. Si el esquema todavía no tiene ese
+        campo (esquema creado antes de agregarlo al diseño), devuelve un
+        diccionario vacío en vez de fallar.
+
+    Raises:
+        RepositorioDatosError: si data/resultados.json no existe, está
+            vacío, o no es un JSON válido (ver cargar_esquema()).
+    """
+    esquema = cargar_esquema()
+    return esquema.get("cronograma") or {}
+
+
+def obtener_documentos() -> list[dict]:
+    """
+    Obtiene la lista de documentos descargables del esquema (protocolo del
+    ensayo y otros), con sus metadatos (nombre_visible, nombre_archivo,
+    fecha_subida).
+
+    Returns:
+        list[dict]: el contenido del campo "documentos" del esquema, tal
+        como está en data/resultados.json. Si el esquema todavía no tiene
+        ese campo (esquema creado antes de agregarlo al diseño), devuelve
+        una lista vacía en vez de fallar.
+
+    Raises:
+        RepositorioDatosError: si data/resultados.json no existe, está
+            vacío, o no es un JSON válido (ver cargar_esquema()).
+    """
+    esquema = cargar_esquema()
+    return esquema.get("documentos") or []
+
+
+def obtener_ruta_documento(nombre_archivo: str) -> Path:
+    """
+    Construye la ruta completa de un documento descargable dentro de
+    data/documentos/, a partir del nombre de archivo guardado en sus
+    metadatos (campo "nombre_archivo" en obtener_documentos()).
+
+    No verifica que el archivo exista físicamente en disco — eso queda a
+    cargo de quien llame a esta función (p. ej. app.py, al momento de leer
+    los bytes del archivo para servirlo en un st.download_button).
+
+    Args:
+        nombre_archivo: nombre del archivo tal como está guardado en los
+            metadatos del documento (ej. "protocolo_ea_2026_01.pdf").
+
+    Returns:
+        Path: ruta completa al archivo dentro de data/documentos/.
+    """
+    return RUTA_DOCUMENTOS / nombre_archivo
