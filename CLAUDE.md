@@ -92,6 +92,13 @@ registrado → muestra_confirmada → resultados_enviados
 
   Todos editables libremente mientras estado != `resultados_enviados`.
 - Carga de resultados: accesible solo si estado es `muestra_confirmada` o posterior. Funciona como borrador editable (agregar/editar/eliminar resultados libremente) hasta que el participante confirma el envío final mediante una acción explícita ("Confirmar envío final", con checkbox de confirmación por ser irreversible desde la vista del participante). Al confirmar, estado pasa a `resultados_enviados` y el borrador queda bloqueado.
+
+  Flujo de carga:
+  - El participante agrega resultados de a uno mediante un formulario: `analito` (desplegable desde `catalogos.analitos`), checkbox "no detectado", `concentracion_mg_kg` (si corresponde), `tecnica` (desplegable desde `catalogos.tecnicas`) y `metodo_extraccion` (desplegable desde `catalogos.metodos_extraccion`).
+  - Antes de agregar cada resultado al borrador, se valida en este orden: `validar_no_duplicado()` (`src/validacion.py`) contra los resultados ya en el borrador, y luego `validar_resultado()` (`src/validacion.py`) contra los catálogos y reglas de coherencia. Si ambas pasan, se aplica `redondear_concentracion()` (solo si no fue marcado "no detectado") antes de guardar.
+  - El borrador es completamente editable: se pueden agregar y eliminar resultados libremente mientras estado == `muestra_confirmada`.
+  - No existe un mínimo de resultados requeridos para poder confirmar el envío — el participante puede confirmar con cualquier cantidad, incluso cero.
+  - La confirmación de envío final requiere una acción explícita: un checkbox "confirmo que estos son mis resultados finales" + botón, dado que es irreversible desde la vista del participante (cambia estado a `resultados_enviados` y bloquea toda edición posterior del borrador y de la confirmación de muestra).
 - Resultados propios: accesible solo si estado == `resultados_enviados`.
 - Comparación anonimizada: accesible solo si el esquema tiene `publicacion_resultados_habilitada == true` Y el participante tiene estado == `resultados_enviados`.
 
