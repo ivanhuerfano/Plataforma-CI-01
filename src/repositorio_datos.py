@@ -201,6 +201,25 @@ def guardar_confirmacion_muestra(codigo: str, datos_confirmacion: dict) -> None:
     _actualizar_esquema(_modificar)
 
 
+def obtener_catalogos() -> dict:
+    """
+    Obtiene los catálogos del esquema (analitos, tecnicas,
+    metodos_extraccion, estados_etiqueta, estados_embalaje_externo,
+    estados_botella).
+
+    Returns:
+        dict: el contenido del campo "catalogos" del esquema, tal como
+        está en data/resultados.json. Si el esquema todavía no tiene ese
+        campo, devuelve un diccionario vacío en vez de fallar.
+
+    Raises:
+        RepositorioDatosError: si data/resultados.json no existe, está
+            vacío, o no es un JSON válido (ver cargar_esquema()).
+    """
+    esquema = cargar_esquema()
+    return esquema.get("catalogos") or {}
+
+
 def obtener_cronograma() -> dict:
     """
     Obtiene el cronograma del esquema (fechas de envío de muestras, límite
