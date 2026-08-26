@@ -16,14 +16,21 @@
   "participantes": {
     "P7X29K": {
       "codigo_publico": "P-01",
-      "estado": "muestra_confirmada",
+      "estado": "resultados_enviados",
       "resultados": [
         {
-          "analito": "",
+          "analito": "clorpirifos",
           "no_detectado": false,
-          "concentracion_mg_kg": 0.0,
+          "concentracion_mg_kg": 0.087,
           "tecnica": "GC-MS",
           "metodo_extraccion": "QuEChERS CEN"
+        },
+        {
+          "analito": "malation",
+          "no_detectado": true,
+          "concentracion_mg_kg": null,
+          "tecnica": "LC-MS",
+          "metodo_extraccion": "AOAC"
         }
       ],
       "confirmacion_muestra": {

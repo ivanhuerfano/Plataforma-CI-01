@@ -201,6 +201,190 @@ def guardar_confirmacion_muestra(codigo: str, datos_confirmacion: dict) -> None:
     _actualizar_esquema(_modificar)
 
 
+def agregar_resultado_borrador(codigo: str, resultado: dict) -> None:
+    """
+    Agrega un resultado al borrador (lista "resultados") de un
+    participante en data/resultados.json.
+
+    El resultado debe llegar ya validado por quien llama (app.py debe
+    haber aplicado, en orden, validar_no_duplicado(), validar_resultado()
+    y redondear_concentracion() de src/validacion.py antes de invocar esta
+    función) — esta función no vuelve a validar su contenido, solo lo
+    agrega a la lista.
+
+    Solo se permite agregar resultados mientras el estado del participante
+    sea "muestra_confirmada": fuera de ese estado (todavía no confirmó
+    muestra, o ya confirmó el envío final) agregar un resultado sería una
+    inconsistencia, aunque la pantalla ya debería impedirlo antes de
+    llegar aquí.
+
+    La carga, modificación y guardado ocurren dentro de
+    _actualizar_esquema(), que protege el ciclo completo con un lock de
+    archivo para que dos escrituras simultáneas no se sobrescriban entre
+    sí.
+
+    Args:
+        codigo: código de acceso real del participante (ej. "P7X29K").
+        resultado: diccionario con los campos del resultado (analito,
+            no_detectado, concentracion_mg_kg, tecnica,
+            metodo_extraccion), ya validado y redondeado.
+
+    Raises:
+        RepositorioDatosError: si data/resultados.json no existe, está
+            vacío, no es un JSON válido, no tiene la clave "participantes"
+            como objeto, si el código no corresponde a ningún participante
+            registrado, si el estado del participante no es
+            "muestra_confirmada", o si no se logra adquirir el lock de
+            escritura a tiempo.
+    """
+
+    def _modificar(esquema: dict) -> None:
+        participantes = esquema.get("participantes")
+        if not isinstance(participantes, dict):
+            raise RepositorioDatosError(
+                "El archivo de resultados tiene un formato inesperado "
+                "(se esperaba un objeto en 'participantes')."
+            )
+
+        participante = participantes.get(codigo)
+        if participante is None:
+            raise RepositorioDatosError(
+                f"No existe un participante registrado con el código '{codigo}'."
+            )
+
+        if participante.get("estado") != "muestra_confirmada":
+            raise RepositorioDatosError(
+                f"No se puede agregar un resultado: el participante '{codigo}' "
+                f"tiene estado '{participante.get('estado')}', se esperaba "
+                "'muestra_confirmada'."
+            )
+
+        participante.setdefault("resultados", []).append(dict(resultado))
+
+    _actualizar_esquema(_modificar)
+
+
+def eliminar_resultado_borrador(codigo: str, indice: int) -> None:
+    """
+    Elimina un resultado del borrador (lista "resultados") de un
+    participante en data/resultados.json, por su posición en la lista.
+
+    Solo se permite eliminar resultados mientras el estado del
+    participante sea "muestra_confirmada", por la misma razón que
+    agregar_resultado_borrador().
+
+    La carga, modificación y guardado ocurren dentro de
+    _actualizar_esquema(), que protege el ciclo completo con un lock de
+    archivo para que dos escrituras simultáneas no se sobrescriban entre
+    sí.
+
+    Args:
+        codigo: código de acceso real del participante (ej. "P7X29K").
+        indice: posición (0-based) del resultado a eliminar dentro de la
+            lista "resultados" del participante.
+
+    Raises:
+        RepositorioDatosError: si data/resultados.json no existe, está
+            vacío, no es un JSON válido, no tiene la clave "participantes"
+            como objeto, si el código no corresponde a ningún participante
+            registrado, si el estado del participante no es
+            "muestra_confirmada", si indice está fuera de rango de la
+            lista "resultados" del participante, o si no se logra
+            adquirir el lock de escritura a tiempo.
+    """
+
+    def _modificar(esquema: dict) -> None:
+        participantes = esquema.get("participantes")
+        if not isinstance(participantes, dict):
+            raise RepositorioDatosError(
+                "El archivo de resultados tiene un formato inesperado "
+                "(se esperaba un objeto en 'participantes')."
+            )
+
+        participante = participantes.get(codigo)
+        if participante is None:
+            raise RepositorioDatosError(
+                f"No existe un participante registrado con el código '{codigo}'."
+            )
+
+        if participante.get("estado") != "muestra_confirmada":
+            raise RepositorioDatosError(
+                f"No se puede eliminar un resultado: el participante '{codigo}' "
+                f"tiene estado '{participante.get('estado')}', se esperaba "
+                "'muestra_confirmada'."
+            )
+
+        resultados = participante.get("resultados") or []
+        if indice < 0 or indice >= len(resultados):
+            raise RepositorioDatosError(
+                f"No existe un resultado en la posición {indice} para el "
+                f"participante '{codigo}' (el borrador tiene {len(resultados)} "
+                "resultado(s))."
+            )
+
+        del resultados[indice]
+
+    _actualizar_esquema(_modificar)
+
+
+def confirmar_envio_resultados(codigo: str) -> None:
+    """
+    Confirma el envío final de resultados de un participante: cambia su
+    estado de "muestra_confirmada" a "resultados_enviados".
+
+    Es una acción irreversible desde la vista del participante (ver
+    CLAUDE.md, sección "Gating de pantallas por estado"): a partir de
+    "resultados_enviados" el borrador de resultados y la confirmación de
+    muestra quedan bloqueados para edición.
+
+    Solo se permite confirmar el envío si el estado actual del
+    participante es exactamente "muestra_confirmada" — no tiene sentido
+    confirmar sin haber confirmado antes la llegada de la muestra, ni
+    "reconfirmar" un envío que ya se hizo.
+
+    La carga, modificación y guardado ocurren dentro de
+    _actualizar_esquema(), que protege el ciclo completo con un lock de
+    archivo para que dos escrituras simultáneas no se sobrescriban entre
+    sí.
+
+    Args:
+        codigo: código de acceso real del participante (ej. "P7X29K").
+
+    Raises:
+        RepositorioDatosError: si data/resultados.json no existe, está
+            vacío, no es un JSON válido, no tiene la clave "participantes"
+            como objeto, si el código no corresponde a ningún participante
+            registrado, si el estado del participante no es exactamente
+            "muestra_confirmada", o si no se logra adquirir el lock de
+            escritura a tiempo.
+    """
+
+    def _modificar(esquema: dict) -> None:
+        participantes = esquema.get("participantes")
+        if not isinstance(participantes, dict):
+            raise RepositorioDatosError(
+                "El archivo de resultados tiene un formato inesperado "
+                "(se esperaba un objeto en 'participantes')."
+            )
+
+        participante = participantes.get(codigo)
+        if participante is None:
+            raise RepositorioDatosError(
+                f"No existe un participante registrado con el código '{codigo}'."
+            )
+
+        if participante.get("estado") != "muestra_confirmada":
+            raise RepositorioDatosError(
+                f"No se puede confirmar el envío: el participante '{codigo}' "
+                f"tiene estado '{participante.get('estado')}', se esperaba "
+                "'muestra_confirmada'."
+            )
+
+        participante["estado"] = "resultados_enviados"
+
+    _actualizar_esquema(_modificar)
+
+
 def obtener_catalogos() -> dict:
     """
     Obtiene los catálogos del esquema (analitos, tecnicas,
